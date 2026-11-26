@@ -1,0 +1,1991 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Misi Wuduk Sempurna 3D - Taman Wisteria</title>
+    <!-- Enjin 3D Three.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        :root {
+            --bg-night: #120d26;
+            --panel-bg: rgba(20, 15, 42, 0.88);
+            --border-wisteria: rgba(196, 181, 253, 0.35);
+            --text-main: #f8fafc;
+            --text-muted: #cbd5e1;
+            --accent-purple: #a855f7;
+            --accent-emerald: #10b981;
+            --accent-blue: #3b82f6;
+            --accent-red: #ef4444;
+            --accent-gold: #f59e0b;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: var(--bg-night);
+            color: var(--text-main);
+            touch-action: none;
+        }
+
+        #game-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            display: block;
+            z-index: 1;
+        }
+
+        /* Lapisan Antaramuka (HUD) */
+        #hud-layer {
+            position: fixed;
+            inset: 0;
+            z-index: 10;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 12px;
+        }
+
+        /* Bar Atas HUD */
+        .top-bar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            pointer-events: auto;
+        }
+
+        .stats-group {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .stat-pill {
+            background: var(--panel-bg);
+            border: 1px solid var(--border-wisteria);
+            backdrop-filter: blur(8px);
+            padding: 7px 14px;
+            border-radius: 999px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.35);
+        }
+
+        .controls-group {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .hud-btn {
+            background: var(--panel-bg);
+            color: var(--text-main);
+            border: 1px solid var(--border-wisteria);
+            backdrop-filter: blur(8px);
+            padding: 8px 14px;
+            border-radius: 12px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+        }
+
+        .hud-btn:hover {
+            background: rgba(168, 85, 247, 0.3);
+            border-color: #d8b4fe;
+            transform: translateY(-1px);
+        }
+
+        .hud-btn:active {
+            transform: scale(0.96);
+        }
+
+        /* Penunjuk Skrol Semasa */
+        #held-scroll-banner {
+            align-self: center;
+            margin-top: 8px;
+            background: linear-gradient(135deg, rgba(30, 22, 62, 0.94), rgba(55, 30, 95, 0.94));
+            border: 2px solid #c084fc;
+            padding: 10px 22px;
+            border-radius: 16px;
+            text-align: center;
+            box-shadow: 0 8px 25px rgba(168, 85, 247, 0.4);
+            max-width: 92vw;
+            transition: all 0.3s ease;
+        }
+
+        #held-scroll-banner.empty {
+            border-color: rgba(148, 163, 184, 0.35);
+            background: rgba(15, 23, 42, 0.78);
+            box-shadow: none;
+        }
+
+        .banner-label {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: #d8b4fe;
+            margin-bottom: 2px;
+        }
+
+        .banner-text {
+            font-size: 1.05rem;
+            font-weight: 700;
+            color: #ffffff;
+        }
+
+        /* Titik Sasaran Tengah (1PV) */
+        #crosshair {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            width: 10px;
+            height: 10px;
+            transform: translate(-50%, -50%);
+            border: 2px solid rgba(255, 255, 255, 0.8);
+            border-radius: 50%;
+            pointer-events: none;
+            display: none;
+            z-index: 9;
+        }
+
+        /* Mesej Maklum Balas Tengah */
+        #toast-feedback {
+            position: fixed;
+            top: 23%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0.9);
+            background: rgba(15, 23, 42, 0.95);
+            border: 2px solid #a855f7;
+            padding: 14px 24px;
+            border-radius: 16px;
+            text-align: center;
+            max-width: 88vw;
+            z-index: 25;
+            opacity: 0;
+            pointer-events: none;
+            transition: all 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+        }
+
+        #toast-feedback.show {
+            opacity: 1;
+            transform: translate(-50%, -50%) scale(1);
+        }
+
+        /* Zon Sentuh Kamera (Kanan Skrin) */
+        #touch-look-zone {
+            position: fixed;
+            top: 70px;
+            right: 0;
+            width: 55%;
+            height: calc(100% - 170px);
+            z-index: 5;
+            pointer-events: auto;
+        }
+
+        /* Kayu Ria Maya (Kiri Bawah) */
+        #joystick-zone {
+            position: fixed;
+            bottom: 24px;
+            left: 24px;
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.08);
+            border: 2px solid rgba(216, 180, 254, 0.4);
+            backdrop-filter: blur(4px);
+            z-index: 15;
+            pointer-events: auto;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #joystick-knob {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 30% 30%, #e9d5ff, #9333ea);
+            box-shadow: 0 4px 15px rgba(147, 51, 234, 0.6);
+            transform: translate(0px, 0px);
+            transition: transform 0.05s linear;
+        }
+
+        /* Butang Aksi Sentuh (Kanan Bawah) */
+        #action-buttons-zone {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            display: flex;
+            gap: 14px;
+            z-index: 15;
+            pointer-events: auto;
+        }
+
+        .action-circle-btn {
+            width: 68px;
+            height: 68px;
+            border-radius: 50%;
+            border: 2px solid rgba(255, 255, 255, 0.45);
+            color: #fff;
+            font-weight: 700;
+            font-size: 0.78rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 2px;
+            cursor: pointer;
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+            backdrop-filter: blur(6px);
+            transition: transform 0.1s ease;
+        }
+
+        .action-circle-btn:active {
+            transform: scale(0.9);
+        }
+
+        #btn-touch-jump {
+            background: linear-gradient(135deg, rgba(16, 185, 129, 0.85), rgba(5, 150, 105, 0.9));
+        }
+
+        #btn-touch-sword {
+            background: linear-gradient(135deg, rgba(59, 130, 246, 0.85), rgba(37, 99, 235, 0.9));
+        }
+
+        /* Panduan Bawah Tengah */
+        #look-hint-pill {
+            align-self: center;
+            background: rgba(15, 12, 34, 0.78);
+            border: 1px solid rgba(196, 181, 253, 0.25);
+            padding: 6px 14px;
+            border-radius: 12px;
+            font-size: 0.75rem;
+            color: #cbd5e1;
+            text-align: center;
+            line-height: 1.4;
+            max-width: 62vw;
+        }
+
+        @media (max-width: 768px) {
+            #look-hint-pill {
+                display: none;
+            }
+            #joystick-zone {
+                width: 105px;
+                height: 105px;
+                bottom: 18px;
+                left: 16px;
+            }
+            #action-buttons-zone {
+                bottom: 18px;
+                right: 16px;
+            }
+            .action-circle-btn {
+                width: 60px;
+                height: 60px;
+                font-size: 0.72rem;
+            }
+        }
+
+        /* Skrin Modal (Mula, Nota Rujukan, Tamat) */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(10, 7, 24, 0.86);
+            backdrop-filter: blur(10px);
+            z-index: 50;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+
+        .modal-overlay.hidden {
+            display: none !important;
+        }
+
+        .modal-card {
+            background: linear-gradient(160deg, #1b133b, #110c26);
+            border: 1px solid rgba(196, 181, 253, 0.4);
+            border-radius: 24px;
+            padding: 26px;
+            max-width: 720px;
+            width: 100%;
+            max-height: 90vh;
+            overflow-y: auto;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7);
+            text-align: center;
+        }
+
+        .modal-title {
+            font-size: 1.85rem;
+            font-weight: 800;
+            background: linear-gradient(to right, #f3e8ff, #c084fc, #60a5fa);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 8px;
+        }
+
+        .modal-subtitle {
+            color: #cbd5e1;
+            font-size: 0.95rem;
+            margin-bottom: 18px;
+            line-height: 1.5;
+        }
+
+        .npc-guide-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+            gap: 12px;
+            margin-bottom: 18px;
+            text-align: left;
+        }
+
+        .npc-card {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 14px;
+            padding: 12px;
+            border-left: 4px solid #fff;
+        }
+
+        .npc-card.rukun { border-left-color: var(--accent-emerald); }
+        .npc-card.sunat { border-left-color: var(--accent-blue); }
+        .npc-card.batal { border-left-color: var(--accent-red); }
+
+        .npc-card h4 {
+            font-size: 0.95rem;
+            margin-bottom: 4px;
+        }
+
+        .npc-card p {
+            font-size: 0.8rem;
+            color: #cbd5e1;
+            line-height: 1.35;
+        }
+
+        .controls-summary {
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(196, 181, 253, 0.2);
+            border-radius: 14px;
+            padding: 12px 16px;
+            margin-bottom: 20px;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 12px;
+            text-align: left;
+            font-size: 0.82rem;
+            color: #e2e8f0;
+            line-height: 1.5;
+        }
+
+        .controls-summary code {
+            background: rgba(168, 85, 247, 0.25);
+            padding: 2px 6px;
+            border-radius: 5px;
+            color: #f3e8ff;
+            font-weight: 600;
+        }
+
+        .primary-btn {
+            background: linear-gradient(135deg, #9333ea, #6366f1);
+            color: white;
+            border: none;
+            padding: 14px 32px;
+            border-radius: 14px;
+            font-size: 1.05rem;
+            font-weight: 700;
+            cursor: pointer;
+            box-shadow: 0 8px 24px rgba(147, 51, 234, 0.45);
+            transition: all 0.2s ease;
+        }
+
+        .primary-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 12px 28px rgba(147, 51, 234, 0.65);
+        }
+
+        /* Tab Nota Rujukan */
+        .notes-tabs {
+            display: flex;
+            gap: 8px;
+            justify-content: center;
+            margin-bottom: 14px;
+            flex-wrap: wrap;
+        }
+
+        .tab-note-btn {
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #e2e8f0;
+            padding: 8px 16px;
+            border-radius: 10px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.85rem;
+        }
+
+        .tab-note-btn.active {
+            background: #9333ea;
+            border-color: #d8b4fe;
+            color: #fff;
+        }
+
+        #notes-list {
+            text-align: left;
+            list-style: none;
+            display: grid;
+            gap: 8px;
+            margin-bottom: 18px;
+        }
+
+        #notes-list li {
+            background: rgba(255, 255, 255, 0.06);
+            padding: 10px 14px;
+            border-radius: 10px;
+            font-size: 0.9rem;
+            border-left: 3px solid #c084fc;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Kanvas Utama 3D -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Titik Sasaran 1PV -->
+    <div id="crosshair"></div>
+
+    <!-- Zon Sentuh Kamera -->
+    <div id="touch-look-zone"></div>
+
+    <!-- Mesej Maklum Balas -->
+    <div id="toast-feedback">
+        <div id="toast-title" style="font-weight: 800; font-size: 1.05rem; margin-bottom: 4px;"></div>
+        <div id="toast-desc" style="font-size: 0.88rem; color: #e2e8f0;"></div>
+    </div>
+
+    <!-- Lapisan HUD -->
+    <div id="hud-layer">
+        <div>
+            <div class="top-bar">
+                <div class="stats-group">
+                    <div class="stat-pill">⭐ Markah: <span id="hud-score">0</span></div>
+                    <div class="stat-pill">📜 Skrol: <span id="hud-progress">0/21</span></div>
+                    <div class="stat-pill">❤️ Nyawa: <span id="hud-lives">❤️❤️❤️❤️❤️</span></div>
+                </div>
+
+                <div class="controls-group">
+                    <button class="hud-btn" id="btn-toggle-view" title="Tukar Pandangan (V)">🎥 3rd Person (3PV)</button>
+                    <button class="hud-btn" id="btn-toggle-bgm" title="Muzik Latar">🔊 Muzik: ON</button>
+                    <button class="hud-btn" id="btn-notes">📖 Nota Rujukan</button>
+                </div>
+            </div>
+
+            <!-- Penunjuk Skrol yang Dibawa -->
+            <div style="display: flex; justify-content: center;">
+                <div id="held-scroll-banner" class="empty">
+                    <div class="banner-label">Skrol Ilmu Di Tangan</div>
+                    <div class="banner-text" id="held-scroll-text">Tiada — Dekati skrol bercahaya untuk mengutip</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Panduan Kawalan Bawah -->
+        <div id="look-hint-pill">
+            Laptop/PC: <strong>WASD</strong> • <strong>Gerak/Seret Tetikus</strong> (Kamera) • <strong>Space</strong>: Lompat • <strong>F/Klik Kanan</strong>: Pedang • <strong>V</strong>: 1PV/3PV<br>
+            Sentuh: Kayu Ria Kiri • Seret Kanan (Kamera) • Butang Lompat & Pedang
+        </div>
+    </div>
+
+    <!-- Kayu Ria Maya (Sentuh) -->
+    <div id="joystick-zone">
+        <div id="joystick-knob"></div>
+    </div>
+
+    <!-- Butang Aksi Sentuh -->
+    <div id="action-buttons-zone">
+        <button class="action-circle-btn" id="btn-touch-jump">
+            <span>⬆️</span>
+            <span>LOMPAT</span>
+        </button>
+        <button class="action-circle-btn" id="btn-touch-sword">
+            <span>⚔️</span>
+            <span>PEDANG</span>
+        </button>
+    </div>
+
+    <!-- Modal Skrin Utama (Mula Permainan) -->
+    <div class="modal-overlay" id="modal-start">
+        <div class="modal-card">
+            <h1 class="modal-title">Misi Wuduk Sempurna 3D</h1>
+            <p class="modal-subtitle">
+                Kutip <strong>21 skrol ilmu</strong> di Taman Wisteria malam bulan purnama dan serahkan setiap satu kepada penjaga kategori yang tepat mengikut Mazhab Syafi'i!
+            </p>
+
+            <div class="npc-guide-grid">
+                <div class="npc-card rukun">
+                    <h4>👳‍♂️ Orang Alim Berserban</h4>
+                    <p><strong>Zon Hijau (Rukun Wuduk):</strong> 6 perkara wajib yang mesti dilakukan semasa berwuduk.</p>
+                </div>
+                <div class="npc-card sunat">
+                    <h4>🧑 Orang Biasa Bersongkok</h4>
+                    <p><strong>Zon Biru (Sunat Wuduk):</strong> 10 amalan sunat yang menambah pahala kesempurnaan wuduk.</p>
+                </div>
+                <div class="npc-card batal">
+                    <h4>👹 Syaitan Bertanduk</h4>
+                    <p><strong>Zon Merah (Batal Wuduk):</strong> 5 perkara yang membatalkan wuduk seseorang.</p>
+                </div>
+            </div>
+
+            <div class="controls-summary">
+                <div>
+                    <strong>💻 Laptop / Komputer (PC):</strong><br>
+                    • Gerak: <code>W A S D</code> / <code>Anak Panah</code> • Lompat: <code>Space</code><br>
+                    • Kamera 360°: <strong>Klik kanvas (gerak tetikus bebas)</strong> atau <strong>seret trackpad</strong><br>
+                    • Pedang: Kekunci <code>F</code> / Klik Kanan • Tukar 1PV/3PV: <code>V</code>
+                </div>
+                <div>
+                    <strong>📱 Telefon Pintar / Tablet / Papan Pintar:</strong><br>
+                    • Gerak: <strong>Kayu Ria Maya</strong> di penjuru kiri bawah<br>
+                    • Kamera 360°: <strong>Sentuh & seret</strong> kawasan kanan skrin<br>
+                    • Aksi Selingan: Butang <strong>Lompat</strong> & <strong>Pedang</strong> di kanan bawah
+                </div>
+            </div>
+
+            <button class="primary-btn" id="btn-start-game">⚔️ Mulakan Misi Sekarang</button>
+        </div>
+    </div>
+
+    <!-- Modal Nota Rujukan -->
+    <div class="modal-overlay hidden" id="modal-notes">
+        <div class="modal-card">
+            <h2 class="modal-title">📖 Nota Rujukan Wuduk</h2>
+            <p class="modal-subtitle">Rujuk senarai lengkap Rukun Wuduk, Sunat Wuduk, dan Perkara yang Membatalkan Wuduk.</p>
+
+            <div class="notes-tabs">
+                <button class="tab-note-btn active" data-cat="rukun">👳‍♂️ Rukun Wuduk (6)</button>
+                <button class="tab-note-btn" data-cat="sunat">🧑 Sunat Wuduk (10)</button>
+                <button class="tab-note-btn" data-cat="batal">👹 Membatalkan Wuduk (5)</button>
+            </div>
+
+            <ul id="notes-list"></ul>
+
+            <button class="primary-btn" id="btn-close-notes">Sambung Permainan</button>
+        </div>
+    </div>
+
+    <!-- Modal Tamat Permainan -->
+    <div class="modal-overlay hidden" id="modal-gameover">
+        <div class="modal-card">
+            <h2 class="modal-title" id="gameover-title">Tahniah! Misi Selesai</h2>
+            <p class="modal-subtitle" id="gameover-subtitle">Anda telah berjaya mengklasifikasikan semua ilmu wuduk dengan cemerlang!</p>
+
+            <div style="background: rgba(255,255,255,0.06); border-radius: 16px; padding: 16px; margin-bottom: 20px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;">
+                <div>
+                    <div style="font-size: 0.78rem; color: #cbd5e1;">Markah Akhir</div>
+                    <div style="font-size: 1.4rem; font-weight: 800; color: #facc15;" id="final-score">0</div>
+                </div>
+                <div>
+                    <div style="font-size: 0.78rem; color: #cbd5e1;">Skrol Selesai</div>
+                    <div style="font-size: 1.4rem; font-weight: 800; color: #34d399;" id="final-sorted">0/21</div>
+                </div>
+                <div>
+                    <div style="font-size: 0.78rem; color: #cbd5e1;">Ketepatan</div>
+                    <div style="font-size: 1.4rem; font-weight: 800; color: #60a5fa;" id="final-accuracy">100%</div>
+                </div>
+            </div>
+
+            <button class="primary-btn" id="btn-restart-game">🔄 Main Semula</button>
+        </div>
+    </div>
+
+    <script>
+    (function() {
+        'use strict';
+
+        // ==========================================
+        // 1. DATA SILIBUS WUDUK (MAZHAB SYAFI'I)
+        // ==========================================
+        const WUDUK_DATA = [
+            // 6 Rukun Wuduk
+            { id: 'r1', text: 'Niat ketika membasuh muka', category: 'rukun', note: 'Niat berwuduk di dalam hati serentak ketika air mula menyentuh bahagian muka.' },
+            { id: 'r2', text: 'Membasuh seluruh muka', category: 'rukun', note: 'Dari tempat tumbuh rambut di dahi hingga ke bawah dagu, dan dari telinga kanan ke telinga kiri.' },
+            { id: 'r3', text: 'Membasuh kedua tangan hingga siku', category: 'rukun', note: 'Wajib meratakan air ke seluruh tangan termasuk siku dan celah jari.' },
+            { id: 'r4', text: 'Menyapu sebahagian kepala', category: 'rukun', note: 'Wajib menyapu air sekurang-kurangnya pada sehelai rambut di dalam kawasan kepala.' },
+            { id: 'r5', text: 'Membasuh kedua kaki hingga buku lali', category: 'rukun', note: 'Meratakan air ke seluruh kaki termasuk tumit, celah jari, dan kedua-dua buku lali.' },
+            { id: 'r6', text: 'Tertib (mengikut urutan)', category: 'rukun', note: 'Melakukan semua rukun mengikut susunan yang ditetapkan syarak tanpa mendahulukan yang kemudian.' },
+
+            // 10 Sunat Wuduk
+            { id: 's1', text: 'Membaca Bismillah di permulaan', category: 'sunat', note: 'Sunat memulakan wuduk dengan bacaan Basmalah (Bismillahirrahmanirrahim).' },
+            { id: 's2', text: 'Membasuh kedua tapak tangan hingga pergelangan', category: 'sunat', note: 'Dilakukan sebanyak 3 kali sebelum berkumur-kumur.' },
+            { id: 's3', text: 'Berkumur-kumur', category: 'sunat', note: 'Sunat berkumur 3 kali bagi membersihkan mulut daripada sisa makanan.' },
+            { id: 's4', text: 'Memasukkan air ke dalam hidung (Istinsyaq)', category: 'sunat', note: 'Menyedut sedikit air ke dalam hidung dan mengeluarkannya semula (Istinthar).' },
+            { id: 's5', text: 'Menyapu seluruh kepala', category: 'sunat', note: 'Menyapu air ke seluruh bahagian kepala dari hadapan ke belakang dan kembali ke hadapan.' },
+            { id: 's6', text: 'Menyapu kedua-dua telinga luar dan dalam', category: 'sunat', note: 'Menggunakan air yang baharu selepas menyapu kepala.' },
+            { id: 's7', text: 'Menyelati jari tangan dan jari kaki', category: 'sunat', note: 'Memastikan air sampai sempurna ke celah-celah jari tangan dan kaki.' },
+            { id: 's8', text: 'Mendahulukan anggota kanan daripada kiri', category: 'sunat', note: 'Sunat memulakan basuhan tangan kanan dan kaki kanan terlebih dahulu.' },
+            { id: 's9', text: 'Mengulangi basuhan dan sapuan sebanyak 3 kali', category: 'sunat', note: 'Setiap rukun dan sunat wuduk digalakkan dilakukan sebanyak tiga kali.' },
+            { id: 's10', text: 'Membaca doa selepas selesai berwuduk', category: 'sunat', note: 'Menghadap kiblat sambil mengangkat tangan dan membaca doa selepas wuduk.' },
+
+            // 5 Perkara Membatalkan Wuduk
+            { id: 'b1', text: 'Keluar sesuatu daripada qubul atau dubur', category: 'batal', note: 'Seperti buang air kecil, buang air besar, atau keluar angin (kentut).' },
+            { id: 'b2', text: 'Tidur yang tidak tetap papan punggungnya', category: 'batal', note: 'Tidur dalam keadaan berbaring atau papan punggung terangkat dari tempat duduk.' },
+            { id: 'b3', text: 'Hilang akal (mabuk, pengsan, atau gila)', category: 'batal', note: 'Hilang kesedaran akal membatalkan wuduk walaupun seketika.' },
+            { id: 'b4', text: 'Bersentuhan kulit lelaki & perempuan ajnabi', category: 'batal', note: 'Bersentuhan kulit tanpa lapik antara lelaki dan perempuan bukan mahram yang telah baligh.' },
+            { id: 'b5', text: 'Menyentuh kemaluan manusia dengan tapak tangan', category: 'batal', note: 'Menyentuh qubul atau dubur manusia menggunakan tapak tangan atau perut jari tanpa lapik.' }
+        ];
+
+        // ==========================================
+        // 2. ENJIN AUDIO (WEB AUDIO API - BGM & SFX)
+        // ==========================================
+        const AudioEngine = {
+            ctx: null,
+            bgmEnabled: true,
+            bgmTimer: null,
+            noteIndex: 0,
+            // Skala Pentatonik Hirajoshi / Anime Jepun lembut
+            melodyFreqs: [293.66, 329.63, 349.23, 440.00, 466.16, 587.33, 466.16, 440.00, 349.23, 329.63, 293.66, 220.00],
+
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) this.ctx = new AudioCtx();
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            },
+
+            startBGM() {
+                this.init();
+                if (this.bgmTimer) clearInterval(this.bgmTimer);
+                this.bgmTimer = setInterval(() => {
+                    if (!this.bgmEnabled || !this.ctx || gameState.mode !== 'PLAYING') return;
+                    const freq = this.melodyFreqs[this.noteIndex % this.melodyFreqs.length];
+                    this.noteIndex++;
+                    this.playPluck(freq, 0.055, 1.4);
+                }, 620);
+            },
+
+            playPluck(freq, vol, duration) {
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(freq, now);
+
+                gain.gain.setValueAtTime(0.001, now);
+                gain.gain.linearRampToValueAtTime(vol, now + 0.03);
+                gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + duration);
+            },
+
+            playPickup() {
+                this.init();
+                this.playPluck(523.25, 0.14, 0.25);
+                setTimeout(() => this.playPluck(783.99, 0.14, 0.35), 80);
+            },
+
+            playCorrect() {
+                this.init();
+                this.playPluck(523.25, 0.16, 0.3);
+                setTimeout(() => this.playPluck(659.25, 0.16, 0.3), 90);
+                setTimeout(() => this.playPluck(1046.50, 0.18, 0.5), 180);
+            },
+
+            playWrong() {
+                this.init();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(190, now);
+                osc.frequency.linearRampToValueAtTime(110, now + 0.35);
+
+                gain.gain.setValueAtTime(0.14, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.36);
+            },
+
+            playJump() {
+                this.init();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(220, now);
+                osc.frequency.exponentialRampToValueAtTime(480, now + 0.2);
+
+                gain.gain.setValueAtTime(0.12, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.22);
+            },
+
+            playSlash() {
+                this.init();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const bufferSize = this.ctx.sampleRate * 0.22;
+                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = (Math.random() * 2 - 1) * (1 - i / bufferSize);
+                }
+                const noise = this.ctx.createBufferSource();
+                noise.buffer = buffer;
+
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'bandpass';
+                filter.frequency.setValueAtTime(1100, now);
+                filter.frequency.exponentialRampToValueAtTime(300, now + 0.22);
+
+                const gain = this.ctx.createGain();
+                gain.gain.setValueAtTime(0.22, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+
+                noise.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.ctx.destination);
+                noise.start(now);
+            }
+        };
+
+        // ==========================================
+        // 3. KEADAAN PERMAINAN (GAME STATE)
+        // ==========================================
+        const gameState = {
+            mode: 'START', // START, PLAYING, PAUSED, GAMEOVER
+            viewMode: '3PV', // 3PV atau 1PV
+            score: 0,
+            lives: 5,
+            sortedCount: 0,
+            attempts: 0,
+            heldScroll: null,
+            camYaw: 0,
+            camPitch: 0.22,
+            playerPos: new THREE.Vector3(0, 0, 12),
+            playerVelY: 0,
+            isGrounded: true,
+            slashTimer: 0
+        };
+
+        // ==========================================
+        // 4. PEMBINAAN DUNIA 3D THREE.JS
+        // ==========================================
+        const canvas = document.getElementById('game-canvas');
+        const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x130c29);
+        scene.fog = new THREE.FogExp2(0x191036, 0.016);
+
+        const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 180);
+
+        // Pencahayaan Suasana Malam Bulan Purnama
+        const hemiLight = new THREE.HemisphereLight(0xd8b4fe, 0x1e1b4b, 0.85);
+        scene.add(hemiLight);
+
+        const moonLight = new THREE.DirectionalLight(0xe0e7ff, 1.15);
+        moonLight.position.set(22, 38, -25);
+        moonLight.castShadow = true;
+        moonLight.shadow.mapSize.width = 1024;
+        moonLight.shadow.mapSize.height = 1024;
+        scene.add(moonLight);
+
+        // Bulan Purnama Bersinar di Langit
+        const moonMesh = new THREE.Mesh(
+            new THREE.SphereGeometry(5.5, 24, 24),
+            new THREE.MeshBasicMaterial({ color: 0xfef9c3 })
+        );
+        moonMesh.position.set(35, 52, -65);
+        scene.add(moonMesh);
+
+        // Bintang-Bintang di Langit Malam
+        const starGeo = new THREE.BufferGeometry();
+        const starPositions = new Float32Array(300 * 3);
+        for (let i = 0; i < 300; i++) {
+            starPositions[i * 3] = (Math.random() - 0.5) * 160;
+            starPositions[i * 3 + 1] = 18 + Math.random() * 55;
+            starPositions[i * 3 + 2] = (Math.random() - 0.5) * 160;
+        }
+        starGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+        const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xf3e8ff, size: 0.45 }));
+        scene.add(stars);
+
+        // Lantai Halaman Batu Taman Wisteria
+        const groundGeo = new THREE.CircleGeometry(34, 48);
+        const groundMat = new THREE.MeshStandardMaterial({
+            color: 0x241d3d,
+            roughness: 0.85,
+            metalness: 0.1
+        });
+        const ground = new THREE.Mesh(groundGeo, groundMat);
+        ground.rotation.x = -Math.PI / 2;
+        ground.receiveShadow = true;
+        scene.add(ground);
+
+        // Gelanggang Bulatan Batu Tengah
+        const ringPath = new THREE.Mesh(
+            new THREE.RingGeometry(8.5, 14.5, 48),
+            new THREE.MeshStandardMaterial({ color: 0x312752, roughness: 0.9, side: THREE.DoubleSide })
+        );
+        ringPath.rotation.x = -Math.PI / 2;
+        ringPath.position.y = 0.02;
+        scene.add(ringPath);
+
+        // Kolam Air Wuduk Tengah & Pancuran Buluh (Tsukubai)
+        const poolRim = new THREE.Mesh(
+            new THREE.CylinderGeometry(3.2, 3.4, 0.55, 24),
+            new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.7 })
+        );
+        poolRim.position.y = 0.27;
+        poolRim.castShadow = true;
+        poolRim.receiveShadow = true;
+        scene.add(poolRim);
+
+        const poolWater = new THREE.Mesh(
+            new THREE.CylinderGeometry(2.85, 2.85, 0.58, 24),
+            new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.35, roughness: 0.15 })
+        );
+        poolWater.position.y = 0.28;
+        scene.add(poolWater);
+
+        // Pancuran Buluh
+        const bambooStand = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.14, 0.14, 1.4, 12),
+            new THREE.MeshStandardMaterial({ color: 0x15803d })
+        );
+        bambooStand.position.set(0, 0.7, 0);
+        scene.add(bambooStand);
+
+        const bambooSpout = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.09, 0.09, 0.9, 12),
+            new THREE.MeshStandardMaterial({ color: 0x22c55e })
+        );
+        bambooSpout.rotation.z = Math.PI / 2.6;
+        bambooSpout.position.set(0.3, 1.25, 0);
+        scene.add(bambooSpout);
+
+        // Gerbang Kayu Klasik (Torii) di Pintu Masuk Selatan
+        function buildToriiGate(x, z) {
+            const torii = new THREE.Group();
+            const redMat = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.5 });
+            const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e1b4b });
+
+            const pillarL = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 5.8, 16), redMat);
+            pillarL.position.set(-2.4, 2.9, 0);
+            const pillarR = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 5.8, 16), redMat);
+            pillarR.position.set(2.4, 2.9, 0);
+
+            const topBeam = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.45, 0.65), redMat);
+            topBeam.position.set(0, 5.6, 0);
+            const topCap = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.25, 0.75), darkMat);
+            topCap.position.set(0, 5.9, 0);
+
+            const subBeam = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.32, 0.4), redMat);
+            subBeam.position.set(0, 4.5, 0);
+
+            torii.add(pillarL, pillarR, topBeam, topCap, subBeam);
+            torii.position.set(x, 0, z);
+            scene.add(torii);
+        }
+        buildToriiGate(0, 24);
+
+        // Pokok Wisteria (Fuji) Bercahaya Ungu & Tanglung Batu
+        const wisteriaCanopies = [];
+        function createWisteriaTree(x, z) {
+            const tree = new THREE.Group();
+            const trunk = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.35, 0.55, 4.5, 10),
+                new THREE.MeshStandardMaterial({ color: 0x3b2314, roughness: 0.9 })
+            );
+            trunk.position.y = 2.25;
+            trunk.castShadow = true;
+            tree.add(trunk);
+
+            const blossomColors = [0xc084fc, 0xa855f7, 0xe879f9, 0xd8b4fe];
+            for (let i = 0; i < 7; i++) {
+                const mat = new THREE.MeshStandardMaterial({
+                    color: blossomColors[i % blossomColors.length],
+                    emissive: 0x7e22ce,
+                    emissiveIntensity: 0.45,
+                    roughness: 0.5
+                });
+                const cluster = new THREE.Mesh(new THREE.DodecahedronGeometry(1.5 + Math.random() * 0.7, 1), mat);
+                cluster.position.set(
+                    (Math.random() - 0.5) * 2.8,
+                    4.3 + Math.random() * 1.4,
+                    (Math.random() - 0.5) * 2.8
+                );
+                tree.add(cluster);
+                wisteriaCanopies.push(cluster);
+            }
+
+            // Untaian Bunga Wisteria Bergayut
+            for (let j = 0; j < 8; j++) {
+                const vine = new THREE.Mesh(
+                    new THREE.ConeGeometry(0.18, 1.4 + Math.random() * 0.8, 6),
+                    new THREE.MeshBasicMaterial({ color: 0xe9d5ff })
+                );
+                vine.rotation.x = Math.PI;
+                vine.position.set(
+                    (Math.random() - 0.5) * 3.4,
+                    3.3 + Math.random() * 0.7,
+                    (Math.random() - 0.5) * 3.4
+                );
+                tree.add(vine);
+            }
+
+            tree.position.set(x, 0, z);
+            scene.add(tree);
+        }
+
+        const treeAngles = [0.25, 0.85, 1.45, 2.05, 2.65, 3.45, 4.05, 4.65, 5.25, 5.85];
+        treeAngles.forEach(ang => {
+            const radius = 26 + Math.random() * 3;
+            createWisteriaTree(Math.cos(ang) * radius, Math.sin(ang) * radius);
+        });
+
+        // Tanglung Batu (Toro) Bercahaya Hangat
+        function createStoneLantern(x, z) {
+            const lantern = new THREE.Group();
+            const stoneMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.85 });
+            const base = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.45, 1.3, 8), stoneMat);
+            base.position.y = 0.65;
+
+            const glowBox = new THREE.Mesh(
+                new THREE.BoxGeometry(0.45, 0.45, 0.45),
+                new THREE.MeshBasicMaterial({ color: 0xfef08a })
+            );
+            glowBox.position.y = 1.52;
+
+            const roof = new THREE.Mesh(new THREE.ConeGeometry(0.6, 0.45, 4), stoneMat);
+            roof.rotation.y = Math.PI / 4;
+            roof.position.y = 1.95;
+
+            const pLight = new THREE.PointLight(0xfde047, 0.75, 8);
+            pLight.position.y = 1.6;
+
+            lantern.add(base, glowBox, roof, pLight);
+            lantern.position.set(x, 0, z);
+            scene.add(lantern);
+        }
+        createStoneLantern(-6.5, 18);
+        createStoneLantern(6.5, 18);
+        createStoneLantern(-16, -6);
+        createStoneLantern(16, -6);
+
+        // Kelopak Bunga Wisteria Gugur Melayang
+        const petalCount = 160;
+        const petalGeo = new THREE.BufferGeometry();
+        const petalPositions = new Float32Array(petalCount * 3);
+        for (let i = 0; i < petalCount; i++) {
+            petalPositions[i * 3] = (Math.random() - 0.5) * 52;
+            petalPositions[i * 3 + 1] = Math.random() * 14;
+            petalPositions[i * 3 + 2] = (Math.random() - 0.5) * 52;
+        }
+        petalGeo.setAttribute('position', new THREE.BufferAttribute(petalPositions, 3));
+        const petalParticles = new THREE.Points(
+            petalGeo,
+            new THREE.PointsMaterial({ color: 0xe879f9, size: 0.24, transparent: true, opacity: 0.85 })
+        );
+        scene.add(petalParticles);
+
+        // ==========================================
+        // 5. FUNGSI PAPAN TANDA BILLBOARD 3D
+        // ==========================================
+        function createBillboardSprite(text, bgColor, borderColor, textColor = '#ffffff') {
+            const c = document.createElement('canvas');
+            c.width = 512;
+            c.height = 140;
+            const ctx = c.getContext('2d');
+
+            // Latar melengkung
+            ctx.fillStyle = bgColor;
+            ctx.beginPath();
+            ctx.roundRect(12, 12, 488, 116, 24);
+            ctx.fill();
+
+            ctx.lineWidth = 6;
+            ctx.strokeStyle = borderColor;
+            ctx.stroke();
+
+            // Teks berbilang baris automatik
+            ctx.fillStyle = textColor;
+            ctx.font = 'bold 26px "Segoe UI", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+
+            const words = text.split(' ');
+            const lines = [];
+            let currentLine = '';
+            for (const word of words) {
+                const testLine = currentLine ? currentLine + ' ' + word : word;
+                if (ctx.measureText(testLine).width > 440) {
+                    lines.push(currentLine);
+                    currentLine = word;
+                } else {
+                    currentLine = testLine;
+                }
+            }
+            if (currentLine) lines.push(currentLine);
+
+            const lineHeight = 32;
+            const startY = 70 - ((lines.length - 1) * lineHeight) / 2;
+            lines.forEach((line, idx) => {
+                ctx.fillText(line, 256, startY + idx * lineHeight);
+            });
+
+            const tex = new THREE.CanvasTexture(c);
+            const spriteMat = new THREE.SpriteMaterial({ map: tex, transparent: true });
+            const sprite = new THREE.Sprite(spriteMat);
+            sprite.scale.set(3.4, 0.95, 1);
+            return sprite;
+        }
+
+        // ==========================================
+        // 6. TIGA WATAK NPC PENJAGA KATEGORI
+        // ==========================================
+        const npcZones = [];
+
+        function buildNPCs() {
+            // --- NPC 1: ORANG ALIM BERSERBAN (RUKUN WUDUK - ZON HIJAU) ---
+            const alimGroup = new THREE.Group();
+            const alimPos = new THREE.Vector3(-12, 0, -11);
+
+            const zoneGreen = new THREE.Mesh(
+                new THREE.RingGeometry(0.4, 2.7, 32),
+                new THREE.MeshBasicMaterial({ color: 0x10b981, side: THREE.DoubleSide, transparent: true, opacity: 0.55 })
+            );
+            zoneGreen.rotation.x = -Math.PI / 2;
+            zoneGreen.position.y = 0.04;
+            alimGroup.add(zoneGreen);
+
+            // Jubah Putih
+            const jubah = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.42, 0.62, 1.55, 16),
+                new THREE.MeshStandardMaterial({ color: 0xf8fafc })
+            );
+            jubah.position.y = 0.78;
+            jubah.castShadow = true;
+
+            // Kepala & Janggut Putih
+            const headAlim = new THREE.Mesh(
+                new THREE.SphereGeometry(0.32, 16, 16),
+                new THREE.MeshStandardMaterial({ color: 0xfde68a })
+            );
+            headAlim.position.y = 1.8;
+
+            const beard = new THREE.Mesh(
+                new THREE.ConeGeometry(0.22, 0.42, 12),
+                new THREE.MeshStandardMaterial({ color: 0xf1f5f9 })
+            );
+            beard.rotation.x = Math.PI;
+            beard.position.set(0, 1.56, 0.22);
+
+            // Serban Besar Berlapis
+            const turbanBase = new THREE.Mesh(
+                new THREE.TorusGeometry(0.3, 0.14, 12, 24),
+                new THREE.MeshStandardMaterial({ color: 0xffffff })
+            );
+            turbanBase.rotation.x = Math.PI / 2;
+            turbanBase.position.y = 2.02;
+
+            const turbanTop = new THREE.Mesh(
+                new THREE.SphereGeometry(0.33, 16, 12),
+                new THREE.MeshStandardMaterial({ color: 0xe2e8f0 })
+            );
+            turbanTop.position.y = 2.08;
+
+            const labelAlim = createBillboardSprite('👳‍♂️ ORANG ALIM: RUKUN WUDUK', 'rgba(6, 78, 59, 0.92)', '#10b981');
+            labelAlim.position.y = 3.1;
+
+            alimGroup.add(jubah, headAlim, beard, turbanBase, turbanTop, labelAlim);
+            alimGroup.position.copy(alimPos);
+            scene.add(alimGroup);
+            npcZones.push({ category: 'rukun', pos: alimPos, group: alimGroup });
+
+            // --- NPC 2: ORANG BIASA BERSONGKOK (SUNAT WUDUK - ZON BIRU) ---
+            const biasaGroup = new THREE.Group();
+            const biasaPos = new THREE.Vector3(0, 0, -16);
+
+            const zoneBlue = new THREE.Mesh(
+                new THREE.RingGeometry(0.4, 2.7, 32),
+                new THREE.MeshBasicMaterial({ color: 0x3b82f6, side: THREE.DoubleSide, transparent: true, opacity: 0.55 })
+            );
+            zoneBlue.rotation.x = -Math.PI / 2;
+            zoneBlue.position.y = 0.04;
+            biasaGroup.add(zoneBlue);
+
+            // Baju Melayu Biru
+            const baju = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.4, 0.52, 1.45, 16),
+                new THREE.MeshStandardMaterial({ color: 0x2563eb })
+            );
+            baju.position.y = 0.75;
+            baju.castShadow = true;
+
+            // Kepala & Songkok Hitam
+            const headBiasa = new THREE.Mesh(
+                new THREE.SphereGeometry(0.31, 16, 16),
+                new THREE.MeshStandardMaterial({ color: 0xfcd34d })
+            );
+            headBiasa.position.y = 1.75;
+
+            const songkok = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.28, 0.3, 0.28, 16),
+                new THREE.MeshStandardMaterial({ color: 0x0f172a })
+            );
+            songkok.position.y = 2.02;
+
+            const labelBiasa = createBillboardSprite('🧑 ORANG BIASA: SUNAT WUDUK', 'rgba(30, 58, 138, 0.92)', '#3b82f6');
+            labelBiasa.position.y = 3.05;
+
+            biasaGroup.add(baju, headBiasa, songkok, labelBiasa);
+            biasaGroup.position.copy(biasaPos);
+            scene.add(biasaGroup);
+            npcZones.push({ category: 'sunat', pos: biasaPos, group: biasaGroup });
+
+            // --- NPC 3: SYAITAN BERTANDUK (BATAL WUDUK - ZON MERAH) ---
+            const syaitanGroup = new THREE.Group();
+            const syaitanPos = new THREE.Vector3(12, 0, -11);
+
+            const zoneRed = new THREE.Mesh(
+                new THREE.RingGeometry(0.4, 2.7, 32),
+                new THREE.MeshBasicMaterial({ color: 0xef4444, side: THREE.DoubleSide, transparent: true, opacity: 0.55 })
+            );
+            zoneRed.rotation.x = -Math.PI / 2;
+            zoneRed.position.y = 0.04;
+            syaitanGroup.add(zoneRed);
+
+            // Badan Merah Gelap
+            const bodySyaitan = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.44, 0.58, 1.5, 16),
+                new THREE.MeshStandardMaterial({ color: 0x991b1b })
+            );
+            bodySyaitan.position.y = 0.76;
+            bodySyaitan.castShadow = true;
+
+            // Kepala Merah & Mata Menyala
+            const headSyaitan = new THREE.Mesh(
+                new THREE.SphereGeometry(0.33, 16, 16),
+                new THREE.MeshStandardMaterial({ color: 0xdc2626 })
+            );
+            headSyaitan.position.y = 1.78;
+
+            const eyeMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+            const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), eyeMat);
+            eyeL.position.set(-0.11, 1.82, 0.29);
+            const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), eyeMat);
+            eyeR.position.set(0.11, 1.82, 0.29);
+
+            // Sepasang Tanduk
+            const hornMat = new THREE.MeshStandardMaterial({ color: 0x18181b });
+            const hornL = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.42, 10), hornMat);
+            hornL.position.set(-0.2, 2.12, 0);
+            hornL.rotation.z = 0.35;
+
+            const hornR = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.42, 10), hornMat);
+            hornR.position.set(0.2, 2.12, 0);
+            hornR.rotation.z = -0.35;
+
+            const labelSyaitan = createBillboardSprite('👹 SYAITAN: BATAL WUDUK', 'rgba(127, 29, 29, 0.92)', '#ef4444');
+            labelSyaitan.position.y = 3.1;
+
+            syaitanGroup.add(bodySyaitan, headSyaitan, eyeL, eyeR, hornL, hornR, labelSyaitan);
+            syaitanGroup.position.copy(syaitanPos);
+            scene.add(syaitanGroup);
+            npcZones.push({ category: 'batal', pos: syaitanPos, group: syaitanGroup });
+        }
+
+        buildNPCs();
+
+        // ==========================================
+        // 7. MODEL WATAK PELAJAR (HAORI KOTAK-KOTAK & PEDANG)
+        // ==========================================
+        const playerGroup = new THREE.Group();
+
+        // Tekstur Haori Kotak-Kotak Hijau-Hitam (Demon Slayer Style)
+        function createHaoriTexture() {
+            const c = document.createElement('canvas');
+            c.width = 128;
+            c.height = 128;
+            const ctx = c.getContext('2d');
+            const size = 32;
+            for (let y = 0; y < 4; y++) {
+                for (let x = 0; x < 4; x++) {
+                    ctx.fillStyle = (x + y) % 2 === 0 ? '#10b981' : '#090d16';
+                    ctx.fillRect(x * size, y * size, size, size);
+                }
+            }
+            const tex = new THREE.CanvasTexture(c);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            return tex;
+        }
+
+        const haoriMat = new THREE.MeshStandardMaterial({ map: createHaoriTexture() });
+        const uniformMat = new THREE.MeshStandardMaterial({ color: 0x1e293b });
+
+        // Badan & Jubah Haori
+        const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 1.15, 16), haoriMat);
+        torso.position.y = 0.78;
+        torso.castShadow = true;
+
+        // Kaki Kiri & Kanan
+        const legL = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.55, 10), uniformMat);
+        legL.position.set(-0.15, 0.28, 0);
+        const legR = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.55, 10), uniformMat);
+        legR.position.set(0.15, 0.28, 0);
+
+        // Kepala & Kopiah Putih
+        const playerHead = new THREE.Mesh(
+            new THREE.SphereGeometry(0.28, 16, 16),
+            new THREE.MeshStandardMaterial({ color: 0xfde68a })
+        );
+        playerHead.position.y = 1.62;
+
+        const kopiah = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.24, 0.26, 0.2, 16),
+            new THREE.MeshStandardMaterial({ color: 0xffffff })
+        );
+        kopiah.position.y = 1.85;
+
+        // Lengan Kiri & Lengan Kanan (Pemegang Pedang)
+        const armL = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.65, 10), haoriMat);
+        armL.position.set(-0.42, 0.95, 0);
+        armL.rotation.z = 0.2;
+
+        const swordPivot = new THREE.Group();
+        swordPivot.position.set(0.42, 1.05, 0.1);
+
+        const armR = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.6, 10), haoriMat);
+        armR.position.set(0, -0.2, 0.15);
+        armR.rotation.x = Math.PI / 3;
+        swordPivot.add(armR);
+
+        // Pedang Nichirin Latihan & Kesan Tebasan Air
+        const hilt = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.035, 0.035, 0.32, 8),
+            new THREE.MeshStandardMaterial({ color: 0x0f172a })
+        );
+        hilt.rotation.x = Math.PI / 2.2;
+        hilt.position.set(0, -0.25, 0.42);
+
+        const guard = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.1, 0.1, 0.03, 12),
+            new THREE.MeshStandardMaterial({ color: 0xf59e0b })
+        );
+        guard.rotation.x = Math.PI / 2.2;
+        guard.position.set(0, -0.22, 0.56);
+
+        const blade = new THREE.Mesh(
+            new THREE.BoxGeometry(0.03, 0.07, 1.35),
+            new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.4, metalness: 0.8, roughness: 0.2 })
+        );
+        blade.rotation.x = -0.15;
+        blade.position.set(0, -0.12, 1.22);
+
+        // Lengkungan Kesan Tebasan Air (Water Breathing Arc)
+        const slashArc = new THREE.Mesh(
+            new THREE.RingGeometry(1.1, 1.75, 24, 1, -Math.PI * 0.4, Math.PI * 0.8),
+            new THREE.MeshBasicMaterial({ color: 0x7dd3fc, side: THREE.DoubleSide, transparent: true, opacity: 0 })
+        );
+        slashArc.rotation.x = Math.PI / 2;
+        slashArc.position.set(0, 0.9, 0.4);
+
+        swordPivot.add(hilt, guard, blade);
+        playerGroup.add(torso, legL, legR, playerHead, kopiah, armL, swordPivot, slashArc);
+        scene.add(playerGroup);
+
+        // Pedang 1st Person View (1PV)
+        const fpvSwordPivot = new THREE.Group();
+        const fpvBlade = new THREE.Mesh(
+            new THREE.BoxGeometry(0.03, 0.07, 1.2),
+            new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.5 })
+        );
+        fpvBlade.position.set(0.42, -0.32, -0.85);
+        fpvBlade.rotation.set(0.35, -0.2, 0.15);
+        fpvSwordPivot.add(fpvBlade);
+        camera.add(fpvSwordPivot);
+        scene.add(camera);
+
+        // ==========================================
+        // 8. PENJANAAN SKROL ILMU 3D DI TAMAN
+        // ==========================================
+        let scrollEntities = [];
+
+        function spawnScrolls() {
+            // Bersihkan skrol sedia ada
+            scrollEntities.forEach(item => scene.remove(item.mesh));
+            scrollEntities = [];
+
+            const total = WUDUK_DATA.length;
+            WUDUK_DATA.forEach((data, idx) => {
+                const angle = (idx / total) * Math.PI * 2;
+                // Taburkan pada dua lingkaran (dalam & luar)
+                const radius = idx % 2 === 0 ? 7.2 : 13.8;
+                const x = Math.cos(angle) * radius;
+                const z = Math.sin(angle) * radius;
+
+                const group = new THREE.Group();
+
+                // Silinder Skrol Emas-Ungu
+                const scrollBody = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.18, 0.18, 0.85, 16),
+                    new THREE.MeshStandardMaterial({
+                        color: 0xfef08a,
+                        emissive: 0xd97706,
+                        emissiveIntensity: 0.45,
+                        roughness: 0.3
+                    })
+                );
+                scrollBody.rotation.z = Math.PI / 4;
+                scrollBody.position.y = 1.05;
+
+                // Gelung Cahaya di Bawah Skrol
+                const auraRing = new THREE.Mesh(
+                    new THREE.RingGeometry(0.35, 0.65, 24),
+                    new THREE.MeshBasicMaterial({ color: 0xc084fc, side: THREE.DoubleSide, transparent: true, opacity: 0.7 })
+                );
+                auraRing.rotation.x = -Math.PI / 2;
+                auraRing.position.y = 0.05;
+
+                // Papan Tanda Billboard Teks Skrol
+                const sign = createBillboardSprite(data.text, 'rgba(30, 20, 60, 0.9)', '#c084fc');
+                sign.position.y = 2.05;
+
+                group.add(scrollBody, auraRing, sign);
+                group.position.set(x, 0, z);
+                scene.add(group);
+
+                scrollEntities.push({
+                    data,
+                    mesh: group,
+                    scrollBody,
+                    collected: false,
+                    baseY: 1.05,
+                    phase: idx * 0.5
+                });
+            });
+        }
+
+        // ==========================================
+        // 9. KAWALAN INPUT (PC / LAPTOP / SENTUH)
+        // ==========================================
+        const keysPressed = {};
+        const joyInput = { active: false, x: 0, y: 0 };
+
+        window.addEventListener('keydown', e => {
+            keysPressed[e.code] = true;
+            if (e.code === 'Space' && gameState.mode === 'PLAYING') {
+                e.preventDefault();
+                triggerJump();
+            }
+            if ((e.code === 'KeyF' || e.code === 'Enter') && gameState.mode === 'PLAYING') {
+                triggerSlash();
+            }
+            if (e.code === 'KeyV' && gameState.mode === 'PLAYING') {
+                toggleCameraView();
+            }
+        });
+
+        window.addEventListener('keyup', e => {
+            keysPressed[e.code] = false;
+        });
+
+        canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+        // Kawalan Tetikus & Trackpad Laptop
+        let isMouseDragging = false;
+        let prevMouseX = 0;
+        let prevMouseY = 0;
+        const lookZone = document.getElementById('touch-look-zone');
+
+        function handleMouseDown(e) {
+            if (gameState.mode !== 'PLAYING') return;
+            if (e.button === 2) {
+                triggerSlash();
+                return;
+            }
+            isMouseDragging = true;
+            prevMouseX = e.clientX;
+            prevMouseY = e.clientY;
+
+            if (document.pointerLockElement !== canvas && canvas.requestPointerLock) {
+                try {
+                    const p = canvas.requestPointerLock();
+                    if (p && p.catch) p.catch(() => {});
+                } catch (err) {}
+            }
+        }
+
+        canvas.addEventListener('mousedown', handleMouseDown);
+        lookZone.addEventListener('mousedown', handleMouseDown);
+
+        window.addEventListener('mousemove', e => {
+            if (gameState.mode !== 'PLAYING') return;
+
+            if (document.pointerLockElement === canvas) {
+                gameState.camYaw -= (e.movementX || 0) * 0.0032;
+                updatePitch((e.movementY || 0) * 0.0028);
+                return;
+            }
+
+            if (isMouseDragging) {
+                const dx = e.clientX - prevMouseX;
+                const dy = e.clientY - prevMouseY;
+                prevMouseX = e.clientX;
+                prevMouseY = e.clientY;
+
+                gameState.camYaw -= dx * 0.0062;
+                updatePitch(dy * 0.005);
+            }
+        });
+
+        window.addEventListener('mouseup', () => {
+            isMouseDragging = false;
+        });
+
+        function updatePitch(delta) {
+            gameState.camPitch = Math.max(-0.45, Math.min(0.85, gameState.camPitch + delta));
+        }
+
+        // Kawalan Skrin Sentuh untuk Kamera
+        let lookTouchId = null;
+        let prevTouchX = 0;
+        let prevTouchY = 0;
+
+        lookZone.addEventListener('touchstart', e => {
+            if (gameState.mode !== 'PLAYING') return;
+            const touch = e.changedTouches[0];
+            lookTouchId = touch.identifier;
+            prevTouchX = touch.clientX;
+            prevTouchY = touch.clientY;
+        }, { passive: true });
+
+        lookZone.addEventListener('touchmove', e => {
+            if (gameState.mode !== 'PLAYING') return;
+            for (let i = 0; i < e.changedTouches.length; i++) {
+                const t = e.changedTouches[i];
+                if (t.identifier === lookTouchId) {
+                    const dx = t.clientX - prevTouchX;
+                    const dy = t.clientY - prevTouchY;
+                    prevTouchX = t.clientX;
+                    prevTouchY = t.clientY;
+                    gameState.camYaw -= dx * 0.0065;
+                    updatePitch(dy * 0.0055);
+                }
+            }
+        }, { passive: true });
+
+        lookZone.addEventListener('touchend', e => {
+            for (let i = 0; i < e.changedTouches.length; i++) {
+                if (e.changedTouches[i].identifier === lookTouchId) {
+                    lookTouchId = null;
+                }
+            }
+        });
+
+        // Kayu Ria Maya (Joystick Sentuh)
+        const joyZone = document.getElementById('joystick-zone');
+        const joyKnob = document.getElementById('joystick-knob');
+        let joyTouchId = null;
+
+        function updateJoystick(clientX, clientY) {
+            const rect = joyZone.getBoundingClientRect();
+            const centerX = rect.left + rect.width / 2;
+            const centerY = rect.top + rect.height / 2;
+            const maxDist = rect.width / 2 - 20;
+
+            let dx = clientX - centerX;
+            let dy = clientY - centerY;
+            const dist = Math.hypot(dx, dy);
+            if (dist > maxDist) {
+                dx = (dx / dist) * maxDist;
+                dy = (dy / dist) * maxDist;
+            }
+
+            joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+            joyInput.active = true;
+            joyInput.x = dx / maxDist;
+            joyInput.y = dy / maxDist;
+        }
+
+        joyZone.addEventListener('touchstart', e => {
+            e.preventDefault();
+            const t = e.changedTouches[0];
+            joyTouchId = t.identifier;
+            updateJoystick(t.clientX, t.clientY);
+        }, { passive: false });
+
+        joyZone.addEventListener('touchmove', e => {
+            e.preventDefault();
+            for (let i = 0; i < e.changedTouches.length; i++) {
+                const t = e.changedTouches[i];
+                if (t.identifier === joyTouchId) {
+                    updateJoystick(t.clientX, t.clientY);
+                }
+            }
+        }, { passive: false });
+
+        function resetJoystick() {
+            joyTouchId = null;
+            joyInput.active = false;
+            joyInput.x = 0;
+            joyInput.y = 0;
+            joyKnob.style.transform = 'translate(0px, 0px)';
+        }
+
+        joyZone.addEventListener('touchend', resetJoystick);
+        joyZone.addEventListener('touchcancel', resetJoystick);
+
+        // ==========================================
+        // 10. AKSI LOMPAT, PEDANG & TUKAR KAMERA
+        // ==========================================
+        function triggerJump() {
+            if (gameState.isGrounded) {
+                gameState.playerVelY = 8.4;
+                gameState.isGrounded = false;
+                AudioEngine.playJump();
+            }
+        }
+
+        function triggerSlash() {
+            if (gameState.slashTimer <= 0) {
+                gameState.slashTimer = 0.32;
+                AudioEngine.playSlash();
+            }
+        }
+
+        function toggleCameraView() {
+            gameState.viewMode = gameState.viewMode === '3PV' ? '1PV' : '3PV';
+            const btn = document.getElementById('btn-toggle-view');
+            const crosshair = document.getElementById('crosshair');
+
+            if (gameState.viewMode === '1PV') {
+                btn.textContent = '👁️ 1st Person (1PV)';
+                crosshair.style.display = 'block';
+                playerGroup.visible = false;
+                fpvSwordPivot.visible = true;
+            } else {
+                btn.textContent = '🎥 3rd Person (3PV)';
+                crosshair.style.display = 'none';
+                playerGroup.visible = true;
+                fpvSwordPivot.visible = false;
+            }
+        }
+
+        document.getElementById('btn-touch-jump').addEventListener('click', triggerJump);
+        document.getElementById('btn-touch-sword').addEventListener('click', triggerSlash);
+        document.getElementById('btn-toggle-view').addEventListener('click', toggleCameraView);
+
+        // ==========================================
+        // 11. LOGIK HUD, MAKLUM BALAS & NOTA RUJUKAN
+        // ==========================================
+        let toastTimeout = null;
+        function showFeedback(title, desc, borderColor) {
+            const box = document.getElementById('toast-feedback');
+            document.getElementById('toast-title').textContent = title;
+            document.getElementById('toast-desc').textContent = desc;
+            box.style.borderColor = borderColor;
+            box.classList.add('show');
+
+            if (toastTimeout) clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                box.classList.remove('show');
+            }, 3400);
+        }
+
+        function updateHUD() {
+            document.getElementById('hud-score').textContent = gameState.score;
+            document.getElementById('hud-progress').textContent = `${gameState.sortedCount}/${WUDUK_DATA.length}`;
+            document.getElementById('hud-lives').textContent = '❤️'.repeat(Math.max(0, gameState.lives)) + '🖤'.repeat(Math.max(0, 5 - gameState.lives));
+
+            const banner = document.getElementById('held-scroll-banner');
+            const bannerText = document.getElementById('held-scroll-text');
+            if (gameState.heldScroll) {
+                banner.classList.remove('empty');
+                bannerText.textContent = `📜 "${gameState.heldScroll.text}"`;
+            } else {
+                banner.classList.add('empty');
+                bannerText.textContent = 'Tiada — Dekati skrol bercahaya untuk mengutip';
+            }
+        }
+
+        function renderNotes(category) {
+            const list = document.getElementById('notes-list');
+            list.innerHTML = '';
+            const items = WUDUK_DATA.filter(d => d.category === category);
+            items.forEach((item, index) => {
+                const li = document.createElement('li');
+                li.innerHTML = `<strong>${index + 1}. ${item.text}</strong><br><span style="color:#cbd5e1; font-size:0.82rem;">${item.note}</span>`;
+                list.appendChild(li);
+            });
+        }
+
+        document.querySelectorAll('.tab-note-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.tab-note-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                renderNotes(btn.dataset.cat);
+            });
+        });
+
+        document.getElementById('btn-notes').addEventListener('click', () => {
+            if (gameState.mode === 'PLAYING') {
+                if (document.pointerLockElement === canvas && document.exitPointerLock) {
+                    document.exitPointerLock();
+                }
+                gameState.mode = 'PAUSED';
+                renderNotes('rukun');
+                document.querySelectorAll('.tab-note-btn').forEach(b => b.classList.remove('active'));
+                document.querySelector('.tab-note-btn[data-cat="rukun"]').classList.add('active');
+                document.getElementById('modal-notes').classList.remove('hidden');
+            }
+        });
+
+        document.getElementById('btn-close-notes').addEventListener('click', () => {
+            document.getElementById('modal-notes').classList.add('hidden');
+            gameState.mode = 'PLAYING';
+        });
+
+        document.getElementById('btn-toggle-bgm').addEventListener('click', () => {
+            AudioEngine.bgmEnabled = !AudioEngine.bgmEnabled;
+            document.getElementById('btn-toggle-bgm').textContent = AudioEngine.bgmEnabled ? '🔊 Muzik: ON' : '🔇 Muzik: OFF';
+        });
+
+        // ==========================================
+        // 12. MULA, TAMAT & RESET PERMAINAN
+        // ==========================================
+        function startGame() {
+            gameState.mode = 'PLAYING';
+            gameState.score = 0;
+            gameState.lives = 5;
+            gameState.sortedCount = 0;
+            gameState.attempts = 0;
+            gameState.heldScroll = null;
+            gameState.playerPos.set(0, 0, 14);
+            gameState.playerVelY = 0;
+            gameState.isGrounded = true;
+            gameState.camYaw = 0;
+            gameState.camPitch = 0.22;
+
+            fpvSwordPivot.visible = (gameState.viewMode === '1PV');
+            playerGroup.visible = (gameState.viewMode === '3PV');
+
+            spawnScrolls();
+            updateHUD();
+
+            document.getElementById('modal-start').classList.add('hidden');
+            document.getElementById('modal-gameover').classList.add('hidden');
+
+            AudioEngine.startBGM();
+        }
+
+        function finishGame(isVictory) {
+            if (document.pointerLockElement === canvas && document.exitPointerLock) {
+                document.exitPointerLock();
+            }
+            gameState.mode = 'GAMEOVER';
+            const accuracy = gameState.attempts > 0 ? Math.round((gameState.sortedCount / gameState.attempts) * 100) : 100;
+
+            document.getElementById('gameover-title').textContent = isVictory
+                ? '🎉 Tahniah! Semua Ilmu Wuduk Dikuasai!'
+                : '💔 Nyawa Tamat! Cuba Lagi';
+            document.getElementById('gameover-subtitle').textContent = isVictory
+                ? 'Anda telah menyusun kesemua 21 perkara berkaitan wuduk dengan tepat!'
+                : 'Jangan berputus asa! Rujuk nota wuduk dan cuba susun semula.';
+
+            document.getElementById('final-score').textContent = gameState.score;
+            document.getElementById('final-sorted').textContent = `${gameState.sortedCount}/${WUDUK_DATA.length}`;
+            document.getElementById('final-accuracy').textContent = `${accuracy}%`;
+
+            document.getElementById('modal-gameover').classList.remove('hidden');
+        }
+
+        document.getElementById('btn-start-game').addEventListener('click', startGame);
+        document.getElementById('btn-restart-game').addEventListener('click', startGame);
+
+        // ==========================================
+        // 13. GELUNG ANIMASI UTAMA (GAME LOOP)
+        // ==========================================
+        const clock = new THREE.Clock();
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const dt = Math.min(clock.getDelta(), 0.05);
+            const elapsed = clock.getElapsedTime();
+
+            // Animasi Kelopak Wisteria Gugur
+            const pArr = petalParticles.geometry.attributes.position.array;
+            for (let i = 0; i < petalCount; i++) {
+                pArr[i * 3 + 1] -= 0.9 * dt;
+                pArr[i * 3] += Math.sin(elapsed + i) * 0.25 * dt;
+                if (pArr[i * 3 + 1] < 0) {
+                    pArr[i * 3 + 1] = 14;
+                }
+            }
+            petalParticles.geometry.attributes.position.needsUpdate = true;
+
+            // Animasi Skrol Bercahaya
+            scrollEntities.forEach(item => {
+                if (!item.collected) {
+                    item.scrollBody.rotation.y += 1.8 * dt;
+                    item.scrollBody.position.y = item.baseY + Math.sin(elapsed * 2.6 + item.phase) * 0.14;
+                }
+            });
+
+            if (gameState.mode === 'PLAYING') {
+                // Pergerakan Pemain
+                let forwardInput = 0;
+                let rightInput = 0;
+
+                if (keysPressed['KeyW'] || keysPressed['ArrowUp']) forwardInput += 1;
+                if (keysPressed['KeyS'] || keysPressed['ArrowDown']) forwardInput -= 1;
+                if (keysPressed['KeyD'] || keysPressed['ArrowRight']) rightInput += 1;
+                if (keysPressed['KeyA'] || keysPressed['ArrowLeft']) rightInput -= 1;
+
+                // Sokongan pusing kamera guna kekunci Q / E
+                if (keysPressed['KeyQ']) gameState.camYaw += 2.2 * dt;
+                if (keysPressed['KeyE']) gameState.camYaw -= 2.2 * dt;
+
+                if (joyInput.active) {
+                    forwardInput -= joyInput.y;
+                    rightInput += joyInput.x;
+                }
+
+                const moveSpeed = 7.6;
+                const sinYaw = Math.sin(gameState.camYaw);
+                const cosYaw = Math.cos(gameState.camYaw);
+
+                const moveX = (-sinYaw * forwardInput + cosYaw * rightInput);
+                const moveZ = (-cosYaw * forwardInput - sinYaw * rightInput);
+                const moveLen = Math.hypot(moveX, moveZ);
+
+                if (moveLen > 0.01) {
+                    const normX = moveX / Math.max(1, moveLen);
+                    const normZ = moveZ / Math.max(1, moveLen);
+
+                    gameState.playerPos.x += normX * moveSpeed * dt;
+                    gameState.playerPos.z += normZ * moveSpeed * dt;
+
+                    // Hadkan kawasan taman supaya tidak terkeluar jauh
+                    const distFromCenter = Math.hypot(gameState.playerPos.x, gameState.playerPos.z);
+                    if (distFromCenter > 24.5) {
+                        gameState.playerPos.x = (gameState.playerPos.x / distFromCenter) * 24.5;
+                        gameState.playerPos.z = (gameState.playerPos.z / distFromCenter) * 24.5;
+                    }
+
+                    // Elak masuk ke dalam kolam air tengah (radius 3.4)
+                    if (distFromCenter < 3.6) {
+                        gameState.playerPos.x = (gameState.playerPos.x / distFromCenter) * 3.6;
+                        gameState.playerPos.z = (gameState.playerPos.z / distFromCenter) * 3.6;
+                    }
+
+                    // Pusingkan badan watak menghadap arah jalan (3PV)
+                    const targetAngle = Math.atan2(normX, normZ);
+                    playerGroup.rotation.y = targetAngle;
+
+                    // Animasi hayunan kaki
+                    legL.rotation.x = Math.sin(elapsed * 12) * 0.55;
+                    legR.rotation.x = -Math.sin(elapsed * 12) * 0.55;
+                } else {
+                    legL.rotation.x = 0;
+                    legR.rotation.x = 0;
+                }
+
+                // Fizik Lompatan
+                if (!gameState.isGrounded) {
+                    gameState.playerPos.y += gameState.playerVelY * dt;
+                    gameState.playerVelY -= 21 * dt;
+                    if (gameState.playerPos.y <= 0) {
+                        gameState.playerPos.y = 0;
+                        gameState.playerVelY = 0;
+                        gameState.isGrounded = true;
+                    }
+                }
+
+                playerGroup.position.copy(gameState.playerPos);
+
+                // Animasi Hayunan Pedang Nichirin
+                if (gameState.slashTimer > 0) {
+                    gameState.slashTimer -= dt;
+                    const progress = 1 - (gameState.slashTimer / 0.32);
+                    swordPivot.rotation.x = -1.6 + Math.sin(progress * Math.PI) * 2.8;
+                    fpvSwordPivot.rotation.x = -0.9 + Math.sin(progress * Math.PI) * 1.8;
+                    fpvSwordPivot.rotation.z = Math.sin(progress * Math.PI) * 0.9;
+                    slashArc.material.opacity = Math.sin(progress * Math.PI) * 0.85;
+                } else {
+                    swordPivot.rotation.x = 0;
+                    fpvSwordPivot.rotation.set(0, 0, 0);
+                    slashArc.material.opacity = 0;
+                }
+
+                // Semak Pengutipan Skrol (jika tangan kosong)
+                if (!gameState.heldScroll) {
+                    for (const item of scrollEntities) {
+                        if (!item.collected) {
+                            const dist = Math.hypot(
+                                gameState.playerPos.x - item.mesh.position.x,
+                                gameState.playerPos.z - item.mesh.position.z
+                            );
+                            if (dist < 1.55) {
+                                item.collected = true;
+                                item.mesh.visible = false;
+                                gameState.heldScroll = item.data;
+                                AudioEngine.playPickup();
+                                updateHUD();
+                                showFeedback('📜 Skrol Dikutip!', `Hantar "${item.data.text}" kepada penjaga yang tepat.`, '#c084fc');
+                                break;
+                            }
+                        }
+                    }
+                }
+
+                // Semak Penyerahan Skrol kepada NPC
+                if (gameState.heldScroll) {
+                    for (const npc of npcZones) {
+                        const dist = Math.hypot(
+                            gameState.playerPos.x - npc.pos.x,
+                            gameState.playerPos.z - npc.pos.z
+                        );
+                        if (dist < 2.65) {
+                            const currentItem = gameState.heldScroll;
+                            gameState.attempts++;
+
+                            if (currentItem.category === npc.category) {
+                                // Jawapan Betul!
+                                gameState.score += 100;
+                                gameState.sortedCount++;
+                                gameState.heldScroll = null;
+                                AudioEngine.playCorrect();
+                                updateHUD();
+                                showFeedback('✅ Tepat Sekali! (+100 Markah)', currentItem.note, '#10b981');
+
+                                if (gameState.sortedCount >= WUDUK_DATA.length) {
+                                    setTimeout(() => finishGame(true), 800);
+                                }
+                            } else {
+                                // Jawapan Salah! Kembalikan skrol ke taman supaya boleh dikutip semula
+                                gameState.lives--;
+                                gameState.score = Math.max(0, gameState.score - 25);
+                                gameState.heldScroll = null;
+
+                                const origEntity = scrollEntities.find(s => s.data.id === currentItem.id);
+                                if (origEntity) {
+                                    origEntity.collected = false;
+                                    origEntity.mesh.visible = true;
+                                }
+
+                                AudioEngine.playWrong();
+                                updateHUD();
+
+                                const hintCategory = currentItem.category === 'rukun'
+                                    ? 'Orang Alim Berserban (Rukun Wuduk)'
+                                    : currentItem.category === 'sunat'
+                                        ? 'Orang Biasa Bersongkok (Sunat Wuduk)'
+                                        : 'Syaitan Bertanduk (Perkara Membatalkan Wuduk)';
+
+                                showFeedback('❌ Kurang Tepat! (-1 Nyawa)', `Perkara ini sepatutnya diserahkan kepada ${hintCategory}.`, '#ef4444');
+
+                                if (gameState.lives <= 0) {
+                                    setTimeout(() => finishGame(false), 900);
+                                }
+                            }
+                            break;
+                        }
+                    }
+                }
+            }
+
+            // Kemas Kini Kedudukan Kamera (1PV vs 3PV)
+            if (gameState.viewMode === '1PV') {
+                camera.position.set(
+                    gameState.playerPos.x,
+                    gameState.playerPos.y + 1.68,
+                    gameState.playerPos.z
+                );
+                const lookTarget = new THREE.Vector3(
+                    camera.position.x - Math.sin(gameState.camYaw) * Math.cos(gameState.camPitch),
+                    camera.position.y - Math.sin(gameState.camPitch),
+                    camera.position.z - Math.cos(gameState.camYaw) * Math.cos(gameState.camPitch)
+                );
+                camera.lookAt(lookTarget);
+            } else {
+                const camDist = 6.2;
+                const camHeight = 2.6 + Math.sin(gameState.camPitch) * 3.5;
+                const horizDist = camDist * Math.cos(gameState.camPitch * 0.5);
+
+                camera.position.set(
+                    gameState.playerPos.x + Math.sin(gameState.camYaw) * horizDist,
+                    gameState.playerPos.y + Math.max(1.2, camHeight),
+                    gameState.playerPos.z + Math.cos(gameState.camYaw) * horizDist
+                );
+                camera.lookAt(
+                    gameState.playerPos.x,
+                    gameState.playerPos.y + 1.35,
+                    gameState.playerPos.z
+                );
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        // Responsif apabila saiz tetingkap berubah
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        animate();
+    })();
+    </script>
+</body>
+</html>
